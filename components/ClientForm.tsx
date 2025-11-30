@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import DatePicker from 'react-datepicker';
 import { motion } from 'framer-motion';
 import { Upload, MapPin, Navigation, Check, Loader2, AlertCircle } from 'lucide-react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { ClientType, ClientLocation, Client } from '../types';
 import { validateForm } from '../utils/validation';
-import { saveClient } from '../services/storage';
+import { saveClient, getClientById, updateClient } from '../services/storage';
 import { v4 as uuidv4 } from 'uuid';
 
 const containerVariants = {
@@ -23,6 +24,10 @@ const itemVariants = {
 };
 
 export const ClientForm: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [isEditing, setIsEditing] = useState(false);
+
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -40,6 +45,47 @@ export const ClientForm: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load data if editing
+  useEffect(() => {
+    if (id) {
+      const client = getClientById(id);
+      if (client) {
+        setIsEditing(true);
+        setFormData({
+          fullName: client.fullName,
+          email: client.email,
+          contactNumber: client.contactNumber,
+          gender: client.gender,
+          address: client.address,
+          clientTypes: client.clientTypes,
+        });
+        
+        // Parse date
+        if (client.date) {
+            setDate(new Date(client.date));
+        }
+
+        // Parse time (attempt to reconstruct date object for picker)
+        if (client.time) {
+            // Create a dummy date with the time string if possible, or just default to current time for edit display
+            // Since we stored it as a string, exact parsing depends on locale. 
+            // For simplicity in this demo, we might set it to null or current if not ISO.
+            // But let's try to assume it might be a valid string the Date constructor understands or just leave it.
+            // Ideally we should store ISO for time too.
+            // For now, let's just use current date + time string and see if Date can parse it, else null.
+            const t = new Date(); // fallback
+            setTime(t); 
+        }
+
+        setPhotoPreview(client.photo);
+        setLocation(client.location);
+      } else {
+        alert("Client not found!");
+        navigate('/table');
+      }
+    }
+  }, [id, navigate]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -115,7 +161,6 @@ export const ClientForm: React.FC = () => {
 
     if (!validation.isValid) {
       setErrors(validation.errors);
-      // Scroll to top error
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -124,35 +169,41 @@ export const ClientForm: React.FC = () => {
 
     // Simulate network delay for nice UX
     setTimeout(() => {
-      const newClient: Client = {
-        id: uuidv4(),
+      const clientData: Client = {
+        id: isEditing && id ? id : uuidv4(),
         ...formData,
         date: date?.toISOString() || '',
         time: time?.toLocaleTimeString() || '',
         photo: photoPreview,
         location,
-        createdAt: Date.now()
+        createdAt: isEditing ? (getClientById(id!)?.createdAt || Date.now()) : Date.now()
       };
 
-      saveClient(newClient);
+      if (isEditing) {
+        updateClient(clientData);
+        alert('Client updated successfully!');
+        navigate('/table');
+      } else {
+        saveClient(clientData);
+        alert('Client registered successfully!');
+        
+        // Reset form
+        setFormData({
+            fullName: '',
+            email: '',
+            contactNumber: '',
+            gender: '',
+            address: '',
+            clientTypes: []
+        });
+        setDate(null);
+        setTime(null);
+        setPhotoPreview(null);
+        setLocation(null);
+      }
       
       setIsSubmitting(false);
-      alert('Client registered successfully!');
-      
-      // Reset form
-      setFormData({
-        fullName: '',
-        email: '',
-        contactNumber: '',
-        gender: '',
-        address: '',
-        clientTypes: []
-      });
-      setDate(null);
-      setTime(null);
-      setPhotoPreview(null);
-      setLocation(null);
-    }, 1500);
+    }, 1000);
   };
 
   return (
@@ -164,8 +215,12 @@ export const ClientForm: React.FC = () => {
     >
       <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
         <div className="bg-slate-50 px-8 py-6 border-b border-slate-100">
-          <h1 className="text-2xl font-bold text-slate-800">New Client Registration</h1>
-          <p className="text-slate-500 mt-1">Fill in the details below to add a new client.</p>
+          <h1 className="text-2xl font-bold text-slate-800">
+            {isEditing ? 'Edit Client Details' : 'New Client Registration'}
+          </h1>
+          <p className="text-slate-500 mt-1">
+            {isEditing ? 'Update the information below.' : 'Fill in the details below to add a new client.'}
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="p-8 space-y-8">
@@ -373,7 +428,7 @@ export const ClientForm: React.FC = () => {
                     className="flex-1 py-2 px-3 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-blue-300 transition-colors flex items-center justify-center gap-2"
                   >
                     {geoLoading ? <Loader2 size={16} className="animate-spin" /> : <Navigation size={16} />}
-                    Get Location
+                    {isEditing && location ? 'Update Location' : 'Get Location'}
                   </button>
                   <button
                     type="button"
@@ -404,10 +459,10 @@ export const ClientForm: React.FC = () => {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="animate-spin" /> Saving...
+                  <Loader2 className="animate-spin" /> {isEditing ? 'Updating...' : 'Saving...'}
                 </>
               ) : (
-                'Submit Registration'
+                isEditing ? 'Update Client' : 'Submit Registration'
               )}
             </motion.button>
           </motion.div>

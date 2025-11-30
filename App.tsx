@@ -62,6 +62,7 @@ const App: React.FC = () => {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/form" element={<ClientForm />} />
+              <Route path="/form/:id" element={<ClientForm />} />
               <Route path="/table" element={<ClientTable />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />

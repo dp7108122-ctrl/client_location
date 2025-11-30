@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { getClients } from '../services/storage';
+import { getClients, deleteClient } from '../services/storage';
 import { Client } from '../types';
-import { Eye, MapPin, Calendar, Mail, Phone, User, Tag } from 'lucide-react';
+import { Eye, Pencil, Trash2, Mail, Phone, Calendar, Tag, MapPin } from 'lucide-react';
 import { Modal } from './ui/Modal';
+import { useNavigate } from 'react-router-dom';
 
 const tableVariants = {
   hidden: { opacity: 0 },
@@ -21,13 +22,29 @@ const rowVariants = {
 export const ClientTable: React.FC = () => {
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const navigate = useNavigate();
+
+  const refreshData = () => {
+    setClients(getClients());
+  };
 
   useEffect(() => {
-    setClients(getClients());
+    refreshData();
   }, []);
 
   const openMap = (lat: number, lng: number) => {
     window.open(`https://www.google.com/maps?q=${lat},${lng}`, '_blank');
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    if (window.confirm(`Are you sure you want to delete client "${name}"? This action cannot be undone.`)) {
+      deleteClient(id);
+      refreshData();
+    }
+  };
+
+  const handleEdit = (id: string) => {
+    navigate(`/form/${id}`);
   };
 
   return (
@@ -115,12 +132,29 @@ export const ClientTable: React.FC = () => {
                       <div className="text-xs text-slate-500">{client.time}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <button 
-                        onClick={() => setSelectedClient(client)}
-                        className="text-indigo-600 hover:text-indigo-900 bg-indigo-50 p-2 rounded-lg transition-colors"
-                      >
-                        <Eye size={18} />
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button 
+                          onClick={() => setSelectedClient(client)}
+                          className="text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 p-2 rounded-lg transition-colors"
+                          title="View Details"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleEdit(client.id)}
+                          className="text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg transition-colors"
+                          title="Edit"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleDelete(client.id, client.fullName)}
+                          className="text-red-600 hover:text-red-900 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors"
+                          title="Delete"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </td>
                   </motion.tr>
                 ))
