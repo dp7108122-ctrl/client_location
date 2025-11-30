@@ -1,0 +1,8 @@
+{
+  "name": "ClientFlow CRM",
+  "description": "A premium client management application featuring animated forms, geolocation tracking, and secure local data persistence.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}
